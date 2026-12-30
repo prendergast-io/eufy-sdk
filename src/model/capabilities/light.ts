@@ -91,6 +91,15 @@ const BRIGHTNESS_MAX = 100;
  * `channel` at ctx.channel. Vendor's key `longtitude` is misspelled on the wire; we match it exactly.
  */
 function autoSpotlightCommand(on: boolean, ctx: CommandContext, opts: AutoSpotlightOptions = {}): Command {
+  if (ctx.model === "T8172" || ctx.things?.productCode === "T8172") {
+    // T8172's vendor bundle sends the enable-only 1422 write. Do not
+    // overwrite brightness or scheduling with the composite defaults.
+    if (Object.keys(opts).length)
+      throw new Error("S4 motion light schedule/brightness is not supported by this command");
+    const command = thingWrite("motion_activated_light_setting", on ? "1" : "0", ctx);
+    if (!command) throw new Error("S4 motion light wire unavailable");
+    return command;
+  }
   return setPayload(
     LIGHT_CMD.MOTION_ACTIVATE_LIGHT,
     {

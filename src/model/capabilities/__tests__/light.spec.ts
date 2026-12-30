@@ -309,10 +309,31 @@ describe("light capability module", () => {
       expect(sent.map(commandReflection)).toEqual([on, off, on, off]);
     });
 
+    it("S4 motion light sends only enable; never overwrites an existing schedule", async () => {
+      const { acts, sent } = bind<LightActions>("light", jsonCtx(3));
+      await acts.setAutoSpotlight!(true);
+      await acts.setAutoSpotlight!(false);
+      expect(sent).toHaveLength(2);
+      expect(sent[0]).toMatchObject({
+        kind: "set-payload",
+        cmd: LIGHT_CMD.MOTION_ACTIVATE_LIGHT,
+        channel: 3,
+        payload: { enable: 1 },
+      });
+      expect(sent[1]).toMatchObject({
+        kind: "set-payload",
+        cmd: LIGHT_CMD.MOTION_ACTIVATE_LIGHT,
+        channel: 3,
+        payload: { enable: 0 },
+      });
+      expect(Object.keys((sent[0] as Extract<Command, { kind: "set-payload" }>).payload)).not.toContain("brightness");
+      expect(() => acts.setAutoSpotlight!(true, { time: 120 })).toThrow(/not supported/);
+    });
+
     it("setAutoSpotlight(on) sends the 1422 composite; opts override the carried brightness/time/mode", async () => {
       const sent: Command[] = [];
       const acts = LIGHT.actions!({
-        ctx: jsonCtx(3),
+        ctx: ctx(3),
         sink: { dispatch: async (c) => void sent.push(c) },
         read: () => undefined,
       });
